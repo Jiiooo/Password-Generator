@@ -1,6 +1,6 @@
 # Password Generator
 
-A bilingual (English / Indonesian) web app that creates strong random passwords, built with Python and Streamlit.
+A bilingual (English and Indonesian) web app that generates strong random passwords, built with Python and Streamlit.
 
 ![Password generator in English](docs/screenshots/generator-en.png)
 
@@ -79,4 +79,4 @@ Dependencies are read from `requirements.txt` and the theme from `.streamlit/con
 
 ## License
 
-See [LICENSE](LICENSE).
+[MIT](LICENSE)
