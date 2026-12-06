@@ -1,0 +1,17 @@
+[theme]
+base = "light"
+primaryColor = "#1d4ed8"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#eef2f8"
+textColor = "#14213d"
+borderColor = "#cdd5e0"
+baseRadius = "8px"
+# Atkinson Hyperlegible keeps look-alike characters (0/O, l/1/I) apart.
+font = "'Atkinson Hyperlegible Next':https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=swap"
+codeFont = "'Atkinson Hyperlegible Mono':https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;700&display=swap"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

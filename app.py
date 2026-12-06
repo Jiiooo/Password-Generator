@@ -1,145 +1,133 @@
+"""Streamlit interface for the password generator. Run: streamlit run app.py"""
+
+from __future__ import annotations
+
 import streamlit as st
-import EnglishFormula as e
-import IndonesianFormula as i
 
-language = st.sidebar.selectbox(
-    "Choose your language",
-    ("English", "Indonesian")
+from passwordgen.components import password_tray
+from passwordgen.generator import (
+    MAX_LENGTH,
+    MIN_LENGTH,
+    CharClass,
+    generate_password,
+    strengthen_password,
 )
+from passwordgen.i18n import LANGUAGES, TEXT
+from passwordgen.strength import human_bits, level_for, random_bits
 
-if language == "English":
-    st.title("Password Generator")
-    st.subheader("This page will help you generate random password")
-    
-    option = st.radio(
-    "Do you want to strengthen the previous password you have created or do you want to create a new password?",
-    ("Strengthen the password that I have created", "Create a new password"))
-    st.markdown("You selected: "+ option)
-
-    if option ==  "Create a new password":
-        length = st.slider("Password Length", 1,100) 
-        
-        if length <= 7 and length >= 5:
-            st.write("Weak")
-        elif length <= 4:
-            st.write("Very Weak")
-        elif length <= 9 and length >= 8:
-            st.write("Good ")
-        elif length <=12 and length >= 10:
-            st.write("Strong")
-        elif length <= 100 and length >=13:
-            st.write("Very Strong")
-
-        uppercase = st.checkbox("Uppercase Letters")
-        lowecase = st.checkbox("Lowercase Letters")
-        symbols = st.checkbox("Symbols")
-        numbers = st.checkbox("Numbers")
-
-        result=st.button("Make password")
+MODES = ("new", "strengthen")
+DEFAULT_LENGTH = {"new": 16, "strengthen": 8}
 
 
-        if result:
-            password = e.generate_password(length,uppercase,lowecase,symbols,numbers)
-            st.write("Your password is:")
-            st.code(password)
-            st.markdown("Congratulations! You just made a new password :smile: :smile: :smile:") 
-        else :
-            st.write ("Click the button to make a password :grinning: :grinning: :grinning:" )
-        
-
-    if option == "Strengthen the password that I have created":
-        title = st.text_input("Enter the password that you have created")
-        length = st.slider("Password Length", 1,100)
-        
-        uppercase = st.checkbox("Uppercase Letters")
-        lowecase = st.checkbox("Lowercase Letters")
-        symbols = st.checkbox("Symbols")
-        numbers = st.checkbox("Numbers")
-
-        result=st.button("Make Password")
-        if result:
-            password = e.generate_password(length,uppercase,lowecase,symbols,numbers)
-            password1 = title + password
-            st.write("Your password is:")
-            st.code(password1)
-            if len (password1) <= 7 and len(password1) >= 5:
-                st.write("Weak")
-            elif len (password1) <= 4:
-                st.write("Very Weak ")
-            elif len (password1) <= 9 and len (password1) >= 8:
-                st.write("Good ")
-            elif len (password1) <=12 and len (password1) >= 10:
-                st.write("Strong ")
-            elif len (password1)<= 100 and len (password1) >=13:
-                st.write("Very Strong ")
-
-            st.markdown("Congratulations! You just made a new password :smile: :smile: :smile:")
-        else :
-            st.write ("Click the button to make a password :grinning: :grinning: :grinning:" )
-
-if language == "Indonesian":
-    st.title("Pembuat Kata Sandi")
-    st.subheader("Halaman ini akan membantu Anda membuat kata sandi dengan acak")
-
-    option = st.radio(
-    "Apakah kamu ingin memperkuat kata sandi sebelumnya yang telah kamu buat atau ingin membuat kata sandi baru?",
-    ("Perkuat kata sandi yang telah saya buat", "Buat kata sandi baru"))
-    st.markdown("Kamu memilih: "+ option)
-    
-    if option ==  "Buat kata sandi baru":
-        length = st.slider("Panjang Kata Sandi", 1,100)
-
-        if length <= 7 and length >= 5:
-            st.write("Lemah")
-        elif length <= 4:
-            st.write("Sangat Lemah")
-        elif length <= 9 and length >= 8:
-            st.write("Bagus ")
-        elif length <=12 and length >= 10:
-            st.write("Kuat")
-        elif length <= 100 and length >=13:
-            st.write("Sangat Kuat")
-
-        uppercase = st.checkbox("Huruf Besar")
-        lowecase = st.checkbox("Huruf Kecil")
-        symbols = st.checkbox("Simbol")
-        numbers = st.checkbox("Angka")
-
-        result=st.button("Buat Kata Sandi")
-        if result:
-            password = i.generate_password(length,uppercase,lowecase,symbols,numbers)
-            st.write("Kata Sandi Anda adalah:")
-            st.code(password)
-            st.markdown("Selamat! Kamu baru saja membuat kata sandi baru :smile: :smile: :smile:") 
-        else :
-            st.write ("Klik tombol untuk membuat kata sandi :grinning: :grinning: :grinning:" )
-    
-    if option == "Perkuat kata sandi yang telah saya buat":
-        title = st.text_input("Masukkan kata sandi yang telah kamu buat ")
-        length = st.slider("Panjang Kata Sandi", 1,100)
+def choose_language() -> str:
+    """Language switch; ``?lang=id`` preselects Indonesian."""
+    requested = st.query_params.get("lang", "en")
+    default = requested if requested in LANGUAGES else "en"
+    current = st.session_state.get("lang") or default
+    language = st.segmented_control(
+        TEXT[current]["language"],
+        list(LANGUAGES),
+        default=default,
+        format_func=LANGUAGES.get,
+        key="lang",
+        required=True,
+        label_visibility="collapsed",
+    )
+    st.query_params["lang"] = language
+    return language
 
 
-        uppercase = st.checkbox("Huruf Besar")
-        lowecase = st.checkbox("Huruf kecil")
-        symbols = st.checkbox("Simbol")
-        numbers = st.checkbox("Angka")
+def choose_classes(text: dict) -> list[CharClass]:
+    st.markdown(f"**{text['include']}**")
+    columns = st.columns(2)
+    return [
+        char_class
+        for index, char_class in enumerate(CharClass)
+        if columns[index % 2].checkbox(
+            text["classes"][char_class], value=True, key=f"class_{char_class.name}"
+        )
+    ]
 
-        result=st.button("Buat Kata Sandi")
-        if result:
-            password = i.generate_password(length,uppercase,lowecase,symbols,numbers)
-            password1 = title + password
-            st.write("Kata sandi Anda adalah:")
-            st.code(password1)
-            if len (password1) <= 7 and len(password1) >= 5:
-                st.write("Lemah")
-            elif len (password1) <= 4:
-                st.write("Lemah")
-            elif len (password1) <= 9 and len (password1) >= 8:
-                st.write("Bagus")
-            elif len (password1) <=12 and len (password1) >= 10:
-                st.write("Kuat")
-            elif len (password1)<= 100 and len (password1) >=13:
-                st.write("Sangat Kuat")
-            st.markdown("Selamat! Kamu baru saja membuat kata sandi baru :smile: :smile: :smile:") 
-        else :
-            st.write ("Klik tombol untuk membuat kata sandi :grinning: :grinning: :grinning:" )
+
+def current_result(mode: str, existing: str, length: int, classes: list[CharClass]) -> str:
+    """Keep the same password across reruns until a setting changes."""
+    settings = (mode, existing, length, tuple(classes))
+    if st.session_state.get("settings") != settings:
+        st.session_state.settings = settings
+        st.session_state.password = (
+            generate_password(length, classes)
+            if mode == "new"
+            else strengthen_password(existing, length, classes)
+        )
+    return st.session_state.password
+
+
+def forget_result() -> None:
+    st.session_state.pop("settings", None)
+
+
+def main() -> None:
+    st.set_page_config(page_title="Password Generator", page_icon=":material/key:")
+
+    # Less top padding so the whole tool fits a 1440x900 window.
+    st.html("<style>.stMainBlockContainer { padding-top: 2.5rem; padding-bottom: 2rem; }</style>")
+
+    language = choose_language()
+    text = TEXT[language]
+    st.title(text["title"], anchor=False)
+    st.markdown(text["intro"])
+
+    # Filled last, but shown above the settings.
+    result_area = st.container()
+
+    requested = st.query_params.get("mode", "new")
+    # Keys do not depend on the language, so switching it keeps every setting.
+    mode = st.radio(
+        text["mode"],
+        MODES,
+        index=MODES.index(requested) if requested in MODES else 0,
+        format_func=lambda value: text[f"mode_{value}"],
+        horizontal=True,
+        key="mode",
+    )
+
+    existing = ""
+    if mode == "strengthen":
+        existing = st.text_input(
+            text["existing"], type="password", key="existing", max_chars=128
+        )
+        st.markdown(f":small[{text['existing_help']}]")
+
+    length = st.slider(
+        text["length" if mode == "new" else "extra_length"],
+        MIN_LENGTH,
+        MAX_LENGTH,
+        DEFAULT_LENGTH[mode],
+        key=f"length_{mode}",
+    )
+    classes = choose_classes(text)
+
+    with result_area:
+        if not classes:
+            forget_result()
+            st.error(text["no_class"], icon=":material/error:")
+        elif mode == "strengthen" and not existing:
+            forget_result()
+            st.info(text["need_existing"], icon=":material/edit:")
+        else:
+            password = current_result(mode, existing, length, classes)
+            bits = random_bits(length, classes)
+            if mode == "strengthen":
+                bits += human_bits(existing)
+            level = level_for(bits)
+            strength_text = (
+                f"{text['strength']}: {text['levels'][level]} "
+                f"({text['bits'].format(bits=int(bits))})"
+            )
+            password_tray(password, level, strength_text, text)
+            st.button(
+                text["regenerate"], icon=":material/refresh:", on_click=forget_result
+            )
+
+
+main()
